@@ -91,10 +91,11 @@ total_n_rounded <-
 write_csv(total_n_rounded, fs::path(output_dir, "total_allcohorts_rounded.csv"))
 
 
-# get dates between which both vaccines were being used
+# get dates between which both vaccines of interest were being used
 
 vax_date_limits <-
   data_prepared |>
+  filter(vax_product %in% c(productA, productB)) |>
   summarise(
     min_date = min(vax_date),
     max_date = max(vax_date),
