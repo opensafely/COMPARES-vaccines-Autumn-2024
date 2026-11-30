@@ -143,6 +143,8 @@ actions:
     outputs:
       highly_sensitive:
         arrow: output/3-adjust/age65plus/combine/*.arrow
+      moderately_sensitive:
+        csv: output/3-adjust/age65plus/combine/*.csv
 
   ## # # # # # # # # # # # # # # # # # # # 
   ## Estimate cumulative incidence curves 
@@ -4797,6 +4799,8 @@ actions:
     outputs:
       highly_sensitive:
         arrow: output/3-adjust/cv/combine/*.arrow
+      moderately_sensitive:
+        csv: output/3-adjust/cv/combine/*.csv
 
   ## # # # # # # # # # # # # # # # # # # # 
   ## Estimate cumulative incidence curves 

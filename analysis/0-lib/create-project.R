@@ -162,6 +162,9 @@ action_combine_weights <- function(cohort) {
 
     highly_sensitive = lst(
       arrow = glue("output/3-adjust/{cohort}/combine/*.arrow"),
+    ),
+    moderately_sensitive = lst(
+      csv = glue("output/3-adjust/{cohort}/combine/*.csv"),
     )
   )
 }
