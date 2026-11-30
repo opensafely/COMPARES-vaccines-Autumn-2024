@@ -259,6 +259,22 @@ capture.output(
   split = FALSE
 )
 
+# print details about prepared dataset, selected product A only
+capture.output(
+  skimr::skim_without_charts(data_prepared |> filter(vax_product == productA)),
+  file = fs::path(output_dir, "skim", "data_prepared_skim_A.txt"),
+  split = FALSE
+)
+
+
+# print details about prepared dataset, selected product B only
+capture.output(
+  skimr::skim_without_charts(data_prepared |> filter(vax_product == productB)),
+  file = fs::path(output_dir, "skim", "data_prepared_skim_B.txt"),
+  split = FALSE
+)
+
+
 write_feather(data_prepared, sink = fs::path(output_dir, "data_prepared.arrow"))
 
 
