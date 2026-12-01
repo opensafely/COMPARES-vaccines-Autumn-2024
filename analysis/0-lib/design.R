@@ -18,6 +18,20 @@ library("here")
 ## Import custom user functions from lib
 source(here("analysis", "0-lib", "utility.R"))
 
+
+## Statistical disclosure control (SDC) ----
+
+# redaction threshold
+sdc.limit <- 6L
+# statistical disclosure control rounding threshold and precision/accuracy
+sdc_threshold <- 5L # descriptions of groups of size equal or less than this value will be redacted
+sdc_precision <- 10L # the rounding precision for counts
+
+# define SDC method for entire project, with rounding precision baked in
+round_sdc <- function(x, accuracy = sdc_precision) {
+  if_else(x > sdc_threshold, plyr::round_any(x, accuracy = accuracy), 0)
+}
+
 ## create output directories ----
 fs::dir_create(here("analysis", "0-lib"))
 
@@ -231,10 +245,6 @@ treatment_lookup <-
     "pfizer_JN1", "pfizer/JN.1",
     "moderna_JN1", "mRNA-1273/JN.1",
   )
-
-
-# redaction threshold
-sdc.limit <- 6L
 
 ## lookups to convert coded variables to full, descriptive variables ----
 
