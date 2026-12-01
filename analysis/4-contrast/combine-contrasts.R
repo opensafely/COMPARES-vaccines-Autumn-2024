@@ -3,9 +3,6 @@
 # Purpose: Combine AJ and PLR estimates for all models within each cohort
 # # # # # # # # # # # # # # # # # # # # #
 
-# TODO: this may need to be modified to interact nicely with filesize limits in Airlock
-# for example by combining at different levels
-
 # Preliminaries ----
 
 
@@ -30,9 +27,10 @@ args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
   # use for interactive testing
   cohort <- "age65plus"
-
+  strategy <- "aj" # "aj" or "plr"
 } else {
   cohort <- args[[1]]
+  strategy <- args[[2]]
 }
 
 
@@ -44,7 +42,7 @@ output_dir <- here("output", "4-contrast", cohort, "contrasts")
 
 dir_create(output_dir)
 
-## combine AJ and PLR estimates ----
+## combine estimates ----
 
 combine_model_outputs <- function(type, strategy, split) {
 
@@ -76,11 +74,8 @@ combine_model_outputs <- function(type, strategy, split) {
 
 }
 
-estimates_plr <- combine_model_outputs("estimates", "plr")
-contrasts_plr <- combine_model_outputs("contrasts", "plr")
-estimates_aj <- combine_model_outputs("estimates", "aj")
-contrasts_aj <- combine_model_outputs("contrasts", "aj")
-
+estimates <- combine_model_outputs("estimates", strategy)
+contrasts <- combine_model_outputs("contrasts", strategy)
 
 ## write to csv ----
 
@@ -90,32 +85,44 @@ write_split_data <- function(.data, dir, fileprefix, ...) {
     group_walk(~ write_csv(.x, path(dir, glue("{fileprefix}{paste(t(.y),collapse='-')}.csv"))))
 }
 
-write_split_data(estimates_plr, output_dir, "estimates_plr_", outcome, subgroup)
-write_split_data(contrasts_plr, output_dir, "contrasts_plr_", outcome, subgroup)
-write_split_data(estimates_aj, output_dir, "estimates_aj_", outcome, subgroup)
-write_split_data(contrasts_aj, output_dir, "contrasts_aj_", outcome, subgroup)
+write_split_data(
+  estimates_aj,
+  output_dir,
+  glue("estimates_{strategy}_"),
+  outcome,
+  subgroup
+)
+write_split_data(
+  contrasts_aj,
+  output_dir,
+  glue("contrasts_{strategy}_"),
+  outcome,
+  subgroup
+)
 
 
-## move AJ and PLR plots to single folder ----
+## move plots to single folder ----
 
 output_dir_plots <- path(output_dir, "plots")
 dir_create(output_dir_plots)
 
-## save PLR estiamtes
+# save estiamtes
 metaparams |>
   mutate(
-    plotdir = here("output", "4-contrast", cohort, glue("{method}-{spec}"), subgroup, outcome, "plr", "plot.png"),
-    plotnewdir = path(output_dir_plots, glue("plr_{method}-{spec}_{subgroup}_{outcome}.png")),
-  ) %>%
-  {
-    walk2(.$plotdir, .$plotnewdir, ~ file_copy(.x, .y, overwrite = TRUE))
-  }
-
-# save AJ estiamtes
-metaparams |>
-  mutate(
-    plotdir = here("output", "4-contrast", cohort, glue("{method}-{spec}"), subgroup, outcome, "aj", "plot.png"),
-    plotnewdir = path(output_dir_plots, glue("aj_{method}-{spec}_{subgroup}_{outcome}.png")),
+    plotdir = here(
+      "output",
+      "4-contrast",
+      cohort,
+      glue("{method}-{spec}"),
+      subgroup,
+      outcome,
+      strategy,
+      "plot.png"
+    ),
+    plotnewdir = path(
+      output_dir_plots,
+      glue("{strategy}_{method}-{spec}_{subgroup}_{outcome}.png")
+    ),
   ) %>%
   {
     walk2(.$plotdir, .$plotnewdir, ~ file_copy(.x, .y, overwrite = TRUE))
@@ -175,10 +182,32 @@ metaparams |>
   select(method, spec) |>
   distinct() %>%
   {
-    walk2(.$method, .$spec, ~ {
-      plot_contrasts(contrasts_plr, timeslice = 16 * 7, .x, .y, "plr", rd, rd.ll, rd.ul, "rd")
-      plot_contrasts(contrasts_plr, timeslice = 16 * 7, .x, .y, "plr", rr, rr.ll, rr.ul, "rr")
-      plot_contrasts(contrasts_aj, timeslice = 16 * 7, .x, .y, "aj", rd, rd.ll, rd.ul, "rd")
-      plot_contrasts(contrasts_aj, timeslice = 16 * 7, .x, .y, "aj", rr, rr.ll, rr.ul, "rr")
-    })
+    walk2(
+      .$method,
+      .$spec,
+      ~ {
+        plot_contrasts(
+          contrasts,
+          timeslice = 16 * 7,
+          .x,
+          .y,
+          strategy,
+          rd,
+          rd.ll,
+          rd.ul,
+          "rd"
+        )
+        plot_contrasts(
+          contrasts,
+          timeslice = 16 * 7,
+          .x,
+          .y,
+          strategy,
+          rr,
+          rr.ll,
+          rr.ul,
+          "rr"
+        )
+      }
+    )
   }
