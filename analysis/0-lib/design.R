@@ -11,6 +11,9 @@
 
 # Preliminaries ----
 
+# is code running locally or on the server?
+localrun <- Sys.getenv("OPENSAFELY_BACKEND") %in% c("", "expectations")
+
 ## Import libraries ----
 library("tidyverse")
 library("here")
@@ -261,6 +264,7 @@ recoder <-
       `Age` = "ageband",
       `Clinically at-risk` = "cv",
       `Ethnicity` = "ethnicity",
+      `Prior COVID-19 vaccine product` = "prior_vax_product",
       `Prior COVID-19 vaccine count` = "prior_vax_count_group",
       NULL
     ),
@@ -287,6 +291,12 @@ recoder <-
     cv = c(
       `Clinically at-risk` = "TRUE",
       `Not clinically at-risk` = "FALSE"
+    ),
+    prior_vax_product = c(
+      `Pfizer` = "pfizer",
+      `Moderna` = "moderna",
+      `Sanofi-GSK` = "sanofigsk",
+      `Other / none` = "other"
     ),
     prior_vax_count_group = c(
       "0",
@@ -529,28 +539,31 @@ metaparams <-
     outcome_descr = fct_recoderelevel(outcome, recoder$outcome),
     subgroup_descr = fct_recoderelevel(subgroup, recoder$subgroups),
   ) |>
-
   filter(
-    # select only some parameters to avoid too much dev work
-    subgroup %in% c("all", "sex", "ageband"),
+    subgroup %in% c("all", "sex", "ageband", "prior_vax_product"),
     spec %in% c("A", "B"),
-
     # do not use experimental lmw method
     method != "lmw",
-  )
-
-
-# use this to select models to run
-# we still want to use the earlier metaparams object for pre-modelling work (eg to count events by subgroups)
-metaparams_for_estimation <-
-  metaparams |>
-  filter_out(
-    # do not do subgroup analyses for safety or negative control outcomes
-    (outcome_type %in% c("safety", "negative")) &
-      (outcome != "menorrhagia") &
-      (subgroup != "all")
   ) |>
-  filter_out(
-    # only interested in menorrhagia for women
-    (outcome == "menorrhagia") & (subgroup != "sex"),
+  # REMOVE BEFORE RUNNING FOR REAL - JUST FOR PIPELINE TEST
+  # select only some parameters to avoid too much dev work
+  filter(
+    # subgroup %in% c("all", "sex"),
+    # spec %in% c("A", "B"),
+    # outcome %in% c("covid_admitted", "sgb")
   )
+
+    # use this to select models to run
+    # we still want to use the earlier metaparams object for pre-modelling work (eg to count events by subgroups)
+    metaparams_for_estimation <-
+      metaparams |>
+      filter_out(
+        # do not do subgroup analyses for safety or negative control outcomes
+        (outcome_type %in% c("safety", "negative")) &
+          (outcome != "menorrhagia") &
+          (subgroup != "all")
+      ) |>
+      filter_out(
+        # only interested in menorrhagia for women
+        (outcome == "menorrhagia") & (subgroup != "sex"),
+      )

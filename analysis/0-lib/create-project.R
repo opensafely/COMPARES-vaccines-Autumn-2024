@@ -190,7 +190,7 @@ action_aj_contrast <- function(
       "competing_date" = "death_date",
       "weight" = glue("wt_{cohort}_{method}_{spec}"),
       "max_fup" = maxfup,
-      "min_count" = sdc.limit,
+      "min_count" = sdc_precision,
       "method" = "constant",
       "contrast" = "TRUE",
       "plot" = "TRUE"

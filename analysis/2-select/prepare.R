@@ -96,7 +96,7 @@ data_prepared <-
 
     # all subgroup dummy variable
     all = factor("all"),
-    
+
     # removing ordering inherited from arrow file
     sex = factor(sex, ordered = FALSE),
 
@@ -206,6 +206,12 @@ data_prepared <-
       labels = c("0", "1-2", "3-5", "6+"),
       include.lowest = TRUE,
       right = FALSE
+    ),
+    prior_vax_product = case_when(
+      str_detect(vax_covid_prior_1_product, "pfizer") ~ "pfizer",
+      str_detect(vax_covid_prior_1_product, "moderna") ~ "moderna",
+      str_detect(vax_covid_prior_1_product, "sanofigsk") ~ "sanofigsk",
+      .default = "other"
     ),
 
     ## process outcomes data
