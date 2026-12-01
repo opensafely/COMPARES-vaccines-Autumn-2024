@@ -132,46 +132,73 @@ data_all <-
     event_indicator = censor_indicator(event_date, censor_date),
 
     # possible competing events
-    death_time = tte(
-      treatment_date,
-      death_date,
-      noncompetingcensor_date,
-      na.censor = FALSE
-    ),
-    censor_time = tte(
-      treatment_date,
-      censor_date,
-      censor_date,
-      na.censor = FALSE
-    ),
+    # death_time = tte(
+    #   treatment_date,
+    #   death_date,
+    #   noncompetingcensor_date,
+    #   na.censor = FALSE
+    # ),
+    # censor_time = tte(
+    #   treatment_date,
+    #   censor_date,
+    #   censor_date,
+    #   na.censor = FALSE
+    # ),
   )
 
-stopifnot("censoring dates must be non-missing" = all(!is.na(data_all$censor_date)))
-
-stopifnot("origin dates must be non-missing" = all(!is.na(data_all$treatment_date)))
-
+stopifnot(
+  "censoring dates must be non-missing" = all(!is.na(data_all$censor_date))
+)
+stopifnot(
+  "origin dates must be non-missing" = all(!is.na(data_all$treatment_date))
+)
 times_count <- table(cut(data_all$event_time, c(-Inf, 0, 1, Inf), right = FALSE, labels = c("<0", "0", ">0")), useNA = "ifany")
 if (!identical(as.integer(times_count), c(0L, 0L, nrow(data_all)))) {
   print(times_count)
   stop("all event times must be strictly positive")
 }
 
-formula_time_treatment <- event_indicator ~ treatment +
-  ns(time, 3) +
-  treatment:ns(time, 3)
+
+# create model formula
+formula_time_treatment <-
+  event_indicator ~ treatment + ns(time, 3) + treatment:ns(time, 3)
 
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 # standard errors calculated using pooled logistic regression,
 # but this does not account for uncertainty in the weights
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
+# remove currently unneeded variables to reduce memory footprint
+data_all <-
+  data_all |>
+  select(
+    -vax_product,
+    -treatment_date,
+    -event_date,
+    -dereg_date,
+    -death_date,
+    -censor_date,
+    -noncompetingcensor_date,
+    #-death_time,
+    #-censor_time
+  )
+
+# remove event date with specific label (eg "covid_admitted_date" not "event_date")
+if (outcome != "death") {
+  data_all[[glue("{outcome}_date")]] <- NULL
+}
+
+# create person-time level dataset
 data_persontime <-
-  data_all  |>
+  data_all |>
   uncount(event_time, .remove = FALSE) |> # may change this from event_time to final censoring time in case we want keep dead people under follow up
   mutate(
     time = sequence(rle(patient_id)$lengths), # equivalent-ish to group_by(patient_id) |> mutate(row_number())
-    event_indicator = ((time == event_time) & (event_indicator == TRUE))*1L
+    event_indicator = ((time == event_time) & (event_indicator == TRUE)) * 1L
   )
+
+# release memory
+rm(data_all, data_weights)
 
 # create control spec if using parglm for model fitting
 parglm_control <- parglm.control(maxit = 40, nthreads = 2)
@@ -299,6 +326,9 @@ subgroup_models <-
   select(-data, -model) |>
   arrange(!!subgroup_sym)
 
+# release memory
+rm(data_persontime)
+
 data_estimates <-
   subgroup_models |>
   unnest(cols = c(estimates, model_status)) |>
@@ -314,20 +344,22 @@ write_csv(data_estimates, fs::path(output_dir, glue("estimates.csv")))
 
 # could do this within `subgroup_models` step above but bringing out to avoid overloading high memory stuff
 data_contrasts <-
-  
   data_estimates |>
   group_by(!!subgroup_sym) |>
   pivot_wider(
     id_cols = all_of(c(subgroup, "time")),
     names_from = treatment,
     values_from = c(
-      cmlinc, cmlinc.se, cmlinc.low, cmlinc.high,
+      cmlinc,
+      cmlinc.se,
+      cmlinc.low,
+      cmlinc.high,
     )
   ) |>
   mutate(
     # see following link for canonical-ish place where these are defined:
     # https://github.com/opensafely-actions/kaplan-meier-function/blob/main/analysis/km.R#L540
-    
+
     # survival ratio, standard error, and confidence limits
     sr = (1 - cmlinc_1) / (1 - cmlinc_0),
     sr.ln.se = (cmlinc.se_0 / (1 - cmlinc_0)) + (cmlinc.se_1 / (1 - cmlinc_1)),
