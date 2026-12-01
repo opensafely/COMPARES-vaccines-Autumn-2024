@@ -4530,8 +4530,8 @@ actions:
     - aj_age65plus_weight_B_ageband_covid_death
     outputs:
       moderately_sensitive:
-        csv: output/4-contrast/age65plus/contrasts/*.csv
-        png: output/4-contrast/age65plus/contrasts/plots/*.png
+        csv: output/4-contrast/age65plus/aj/contrasts/*.csv
+        png: output/4-contrast/age65plus/aj/contrasts/plots/*.png
 
   combine_age65plus_plr_contrasts:
     run: r:v3 analysis/4-contrast/combine-contrasts.R age65plus plr
@@ -4694,8 +4694,8 @@ actions:
     - plr_age65plus_weight_B_ageband_covid_death
     outputs:
       moderately_sensitive:
-        csv: output/4-contrast/age65plus/contrasts/*.csv
-        png: output/4-contrast/age65plus/contrasts/plots/*.png
+        csv: output/4-contrast/age65plus/plr/contrasts/*.csv
+        png: output/4-contrast/age65plus/plr/contrasts/plots/*.png
 
   ## # # # # # # # # # # # # # # # # # # # 
   ## Cohort: CV 
@@ -9194,8 +9194,8 @@ actions:
     - aj_cv_weight_B_ageband_covid_death
     outputs:
       moderately_sensitive:
-        csv: output/4-contrast/cv/contrasts/*.csv
-        png: output/4-contrast/cv/contrasts/plots/*.png
+        csv: output/4-contrast/cv/aj/contrasts/*.csv
+        png: output/4-contrast/cv/aj/contrasts/plots/*.png
 
   combine_cv_plr_contrasts:
     run: r:v3 analysis/4-contrast/combine-contrasts.R cv plr
@@ -9358,8 +9358,8 @@ actions:
     - plr_cv_weight_B_ageband_covid_death
     outputs:
       moderately_sensitive:
-        csv: output/4-contrast/cv/contrasts/*.csv
-        png: output/4-contrast/cv/contrasts/plots/*.png
+        csv: output/4-contrast/cv/plr/contrasts/*.csv
+        png: output/4-contrast/cv/plr/contrasts/plots/*.png
 
   ## # # # # # # # # # # # # # # # # # # # 
   ## End 

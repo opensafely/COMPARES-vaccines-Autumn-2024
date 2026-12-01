@@ -258,8 +258,8 @@ action_contrasts_combine <- function(
       "{strategy}_{cohort}_{method}_{spec}_{subgroup}_{outcome}"
     ),
     moderately_sensitive = lst(
-      csv = glue("output/4-contrast/{cohort}/contrasts/*.csv"),
-      png = glue("output/4-contrast/{cohort}/contrasts/plots/*.png"),
+      csv = glue("output/4-contrast/{cohort}/{strategy}/contrasts/*.csv"),
+      png = glue("output/4-contrast/{cohort}/{strategy}/contrasts/plots/*.png"),
     )
   )
 }

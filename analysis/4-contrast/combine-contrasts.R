@@ -38,7 +38,7 @@ metaparams <-
   metaparams_for_estimation |>
   filter(cohort == !!cohort)
 
-output_dir <- here("output", "4-contrast", cohort, "contrasts")
+output_dir <- here("output", "4-contrast", cohort, strategy, "contrasts")
 
 dir_create(output_dir)
 
@@ -86,14 +86,14 @@ write_split_data <- function(.data, dir, fileprefix, ...) {
 }
 
 write_split_data(
-  estimates_aj,
+  estimates,
   output_dir,
   glue("estimates_{strategy}_"),
   outcome,
   subgroup
 )
 write_split_data(
-  contrasts_aj,
+  contrasts,
   output_dir,
   glue("contrasts_{strategy}_"),
   outcome,
@@ -121,7 +121,7 @@ metaparams |>
     ),
     plotnewdir = path(
       output_dir_plots,
-      glue("{strategy}_{method}-{spec}_{subgroup}_{outcome}.png")
+      glue("{method}-{spec}_{subgroup}_{outcome}.png")
     ),
   ) %>%
   {
@@ -167,10 +167,12 @@ plot_contrasts <- function(data_contrasts, timeslice, method, spec, strategy, es
 
   ggsave(
     filename = path(
-      path(output_dir_plots, glue("overall_plot_{method}-{spec}_{strategy}_{name}.png"))
+      path(output_dir_plots, glue("overall_plot_{method}-{spec}_{name}.png"))
     ),
     plot_temp,
-    width = 20, height = 15, units = "cm"
+    width = 20,
+    height = 15,
+    units = "cm"
   )
 
   plot_temp
