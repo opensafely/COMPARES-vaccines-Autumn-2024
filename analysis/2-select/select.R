@@ -415,9 +415,12 @@ flu_coadmin_days_table <-
 write_csv(flu_coadmin_days_table, fs::path(output_dir, "flu_coadmin_days_table.csv"))
 
 # Plot the distribution of days between COVID-19 and flu vaccination.
-flu_coadmin_days_plot <- ggplot(flu_coadmin_days_table, aes(x = days, y = n_roundmid6)) +
+flu_coadmin_days_plot <- ggplot(
+  flu_coadmin_days_table,
+  aes(x = days, y = n_round)
+) +
   geom_col() +
-  facet_wrap(~ vax_product, ncol = 1, scales = "free_y") +
+  facet_wrap(~vax_product, ncol = 1, scales = "free_y") +
   labs(
     x = "Days between COVID-19 and flu vaccination",
     y = "Number of patients",
@@ -483,7 +486,7 @@ counts_by_vaccine <- flu_coadmin_subgroups |>
     group,
     category,
     flu_coadmin,
-    name = "n_roundmid6"
+    name = "n_round"
   )
 
 # Count patients across all vaccine products
@@ -492,7 +495,7 @@ counts_all_products <- flu_coadmin_subgroups |>
     group,
     category,
     flu_coadmin,
-    name = "n_roundmid6"
+    name = "n_round"
   ) |>
   mutate(vax_product = "All products") |>
   select(
@@ -531,11 +534,14 @@ flu_coadmin_subgroups_table <-
 write_csv(flu_coadmin_subgroups_table, fs::path(output_dir, "flu_coadmin_subgroups_table.csv"))
 # Plot the percentage of patients in each flu coadministration category,
 # by subgroup category and vaccine product.
-flu_coadmin_subgroups_plot <- ggplot(flu_coadmin_subgroups_table, aes(
-  x = pct_roundmid6,
-  y = category,
-  colour = flu_coadmin
-)) +
+flu_coadmin_subgroups_plot <- ggplot(
+  flu_coadmin_subgroups_table,
+  aes(
+    x = pct_round,
+    y = category,
+    colour = flu_coadmin
+  )
+) +
   geom_point(size = 2) +
   facet_grid(
     rows = vars(group),
