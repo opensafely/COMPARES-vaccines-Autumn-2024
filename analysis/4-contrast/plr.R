@@ -229,9 +229,9 @@ subgroup_models <-
               weights = weight,
               data = plrdata,
               method = fastglm::fastglm_fit, # use this if using fastglm -  don't use fastglm for now as v0.1.2 doesn't work well with predict function (v0.1.4 does, so wait for update)
-              #control = parglm_control, # use this if using parglm 
-              model = TRUE#, # this needs to be true for vcovCL to work as needed - shame because it takes up a lot of memory
-              #x = FALSE
+              #control = parglm_control#, # use this if using parglm
+              model = FALSE, # this sometimes needs to be TRUE depending on how the downstream cluster robust vcov matrix is calculated - shame because it takes up a lot of memory
+              x = FALSE
             )
           } else {
             stop("Not enough events")
