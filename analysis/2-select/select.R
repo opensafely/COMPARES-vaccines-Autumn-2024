@@ -85,8 +85,8 @@ write_csv(total_n_unrounded, fs::path(output_dir, "total_allcohorts_unrounded.cs
 total_n_rounded <-
   total_n_unrounded |>
   mutate(
-    n= ceiling_any(n, sdc.limit),
-    pct = n/first(n)
+    n = round_sdc(n),
+    pct = n / first(n)
   )
 write_csv(total_n_rounded, fs::path(output_dir, "total_allcohorts_rounded.csv"))
 
@@ -197,7 +197,7 @@ table_cohort <-
     group = treatment,
     weight = weight,
     label = variable_labels,
-    threshold = sdc.limit
+    accuracy = sdc_precision
   )
 
 write_csv(table_cohort, fs::path(output_dir, "table_cohort.csv"))
@@ -234,7 +234,7 @@ table_outcomes <-
   table1_summary(
     group = treatment,
     label = outcome_labels,
-    threshold = sdc.limit
+    accuracy = sdc_precision
   )
 
 
@@ -268,8 +268,7 @@ write_feather(data_inclusioncriteria, sink = fs::path(output_dir, "data_inclusio
 
 ## Create flowchart ----
 
-create_flowchart <- function(round_level = 1){
-  
+create_flowchart <- function(accuracy = 1L) {
   flowchart_output <-
     data_inclusioncriteria |>
     select(-patient_id, -c0) |>
@@ -278,7 +277,7 @@ create_flowchart <- function(round_level = 1){
     summarise(
       across(
         .cols = everything(),
-        .fns = ~ ceiling_any(sum(., na.rm = TRUE), round_level)
+        .fns = ~ round_sdc(sum(., na.rm = TRUE), accuracy)
       )
     ) |>
     pivot_longer(
@@ -319,17 +318,17 @@ create_flowchart <- function(round_level = 1){
         TRUE ~ "NA_character_boop" # should not appear
       )
     )
-  
+
   return(flowchart_output)
 }
 
 ## unrounded flowchart
-data_flowchart <- create_flowchart(1)
+data_flowchart <- create_flowchart()
 write_feather(data_flowchart, fs::path(output_dir, "flowchart.arrow"))
 #write_csv(data_flowchart, here("output", "data", "flowchart.csv"))
 
 ## rounded flowchart
-data_flowchart_rounded <- create_flowchart(sdc.limit)
+data_flowchart_rounded <- create_flowchart(sdc_precision)
 write_feather(data_flowchart_rounded, fs::path(output_dir, "flowchart_rounded.arrow"))
 write_csv(data_flowchart_rounded, fs::path(output_dir, "flowchart_rounded.csv"))
 
@@ -348,8 +347,8 @@ write_csv(total_n_unrounded, fs::path(output_dir, "total_unrounded.csv"))
 total_n_rounded <-
   total_n_unrounded |>
   mutate(
-    n= ceiling_any(n, sdc.limit),
-    pct = n/first(n)
+    n = round_sdc(n),
+    pct = n / first(n)
   )
 write_csv(total_n_rounded, fs::path(output_dir, "total_rounded.csv"))
 
@@ -391,7 +390,7 @@ flu_coadmin_days_by_vaccine <-
   flu_coadmin_days |>
   group_by(vax_product, days) |>
   summarise(
-    n_roundmid6 = roundmid_any(n(), sdc.limit),
+    n_round = round_sdc(n()),
     .groups = "drop"
   ) |>
   arrange(vax_product, days)
@@ -402,7 +401,7 @@ flu_coadmin_days_general <-
   group_by(days) |>
   summarise(
     vax_product = "All vaccines",
-    n_roundmid6 = roundmid_any(n(), sdc.limit),
+    n_round = round_sdc(n()),
     .groups = "drop"
   ) |>
   arrange(days)
@@ -416,9 +415,12 @@ flu_coadmin_days_table <-
 write_csv(flu_coadmin_days_table, fs::path(output_dir, "flu_coadmin_days_table.csv"))
 
 # Plot the distribution of days between COVID-19 and flu vaccination.
-flu_coadmin_days_plot <- ggplot(flu_coadmin_days_table, aes(x = days, y = n_roundmid6)) +
+flu_coadmin_days_plot <- ggplot(
+  flu_coadmin_days_table,
+  aes(x = days, y = n_round)
+) +
   geom_col() +
-  facet_wrap(~ vax_product, ncol = 1, scales = "free_y") +
+  facet_wrap(~vax_product, ncol = 1, scales = "free_y") +
   labs(
     x = "Days between COVID-19 and flu vaccination",
     y = "Number of patients",
@@ -484,7 +486,7 @@ counts_by_vaccine <- flu_coadmin_subgroups |>
     group,
     category,
     flu_coadmin,
-    name = "n_roundmid6"
+    name = "n_round"
   )
 
 # Count patients across all vaccine products
@@ -493,7 +495,7 @@ counts_all_products <- flu_coadmin_subgroups |>
     group,
     category,
     flu_coadmin,
-    name = "n_roundmid6"
+    name = "n_round"
   ) |>
   mutate(vax_product = "All products") |>
   select(
@@ -501,7 +503,7 @@ counts_all_products <- flu_coadmin_subgroups |>
     group,
     category,
     flu_coadmin,
-    n_roundmid6
+    n_round
   )
 
 # Combine product-specific and overall counts.
@@ -511,14 +513,13 @@ flu_coadmin_subgroups_table <-
   bind_rows(
     counts_by_vaccine,
     counts_all_products
-  )  |>
+  ) |>
   group_by(vax_product, group, category) |>
   mutate(
-    total_roundmid6 = roundmid_any(sum(n_roundmid6), sdc.limit),
-    n_roundmid6 = roundmid_any(n_roundmid6, sdc.limit),
-    pct_roundmid6 = round(n_roundmid6 / total_roundmid6 * 100, 1)
+    total_round = sum(n_round),
+    pct_round = round(n_round / total_round * 100, 1)
   ) |>
-  ungroup()|>
+  ungroup() |>
   mutate(
     flu_coadmin = factor(
       flu_coadmin,
@@ -533,11 +534,14 @@ flu_coadmin_subgroups_table <-
 write_csv(flu_coadmin_subgroups_table, fs::path(output_dir, "flu_coadmin_subgroups_table.csv"))
 # Plot the percentage of patients in each flu coadministration category,
 # by subgroup category and vaccine product.
-flu_coadmin_subgroups_plot <- ggplot(flu_coadmin_subgroups_table, aes(
-  x = pct_roundmid6,
-  y = category,
-  colour = flu_coadmin
-)) +
+flu_coadmin_subgroups_plot <- ggplot(
+  flu_coadmin_subgroups_table,
+  aes(
+    x = pct_round,
+    y = category,
+    colour = flu_coadmin
+  )
+) +
   geom_point(size = 2) +
   facet_grid(
     rows = vars(group),

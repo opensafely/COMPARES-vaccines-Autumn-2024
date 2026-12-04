@@ -190,7 +190,7 @@ action_aj_contrast <- function(
       "competing_date" = "death_date",
       "weight" = glue("wt_{cohort}_{method}_{spec}"),
       "max_fup" = maxfup,
-      "min_count" = sdc.limit,
+      "min_count" = sdc_precision,
       "method" = "constant",
       "contrast" = "TRUE",
       "plot" = "TRUE"
@@ -243,23 +243,23 @@ action_plr_contrast <- function(
 
 ## model action function ----
 action_contrasts_combine <- function(
-    cohort
-    ) {
-
+  cohort,
+  strategy
+) {
   action(
-    name = glue("combine_{cohort}_contrasts"),
+    name = glue("combine_{cohort}_{strategy}_contrasts"),
     run = glue("r:v3 analysis/4-contrast/combine-contrasts.R"),
-    arguments = c(cohort),
+    arguments = c(cohort, strategy),
     needs = glue_data(
       .x = metaparams_for_estimation |>
         select(spec, method, subgroup, outcome) |>
         unique() |>
-        expand_grid(strategy = c("plr", "aj")),
+        mutate(strategy = strategy),
       "{strategy}_{cohort}_{method}_{spec}_{subgroup}_{outcome}"
     ),
     moderately_sensitive = lst(
-      csv = glue("output/4-contrast/{cohort}/contrasts/*.csv"),
-      png = glue("output/4-contrast/{cohort}/contrasts/plots/*.png"),
+      csv = glue("output/4-contrast/{cohort}/{strategy}/contrasts/*.csv"),
+      png = glue("output/4-contrast/{cohort}/{strategy}/contrasts/plots/*.png"),
     )
   )
 }
@@ -416,7 +416,8 @@ actions_list <- splice(
     "# # # # # # # # # # # # # # # # # # #"
   ),
 
-  action_contrasts_combine("age65plus"),
+  action_contrasts_combine("age65plus", "aj"),
+  action_contrasts_combine("age65plus", "plr"),
 
   comment(
     "# # # # # # # # # # # # # # # # # # #",
@@ -470,7 +471,8 @@ actions_list <- splice(
     "# # # # # # # # # # # # # # # # # # #"
   ),
 
-  action_contrasts_combine("cv"),
+  action_contrasts_combine("cv", "aj"),
+  action_contrasts_combine("cv", "plr"),
 
   comment(
     "# # # # # # # # # # # # # # # # # # #",

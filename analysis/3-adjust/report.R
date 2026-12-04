@@ -114,7 +114,7 @@ table_balance <-
     group = treatment,
     weight = weight,
     label = variable_labels,
-    threshold = sdc.limit
+    accuracy = sdc_precision
   )
 
 write_csv(table_balance, fs::path(output_dir, "table_balance.csv"))
@@ -183,24 +183,21 @@ data_vax_dates_distr <-
     fill = list(n=0, unweighted=0, weighted=0)
   ) |>
   group_by(treatment) |>
-  arrange(treatment, vax_date) |>
-  mutate(
-    cumul_unweighted = cumsum(unweighted),
-    cumul_weighted = cumsum(weighted),
-  )
+  arrange(treatment, vax_date) 
 
 
 data_vax_dates_distr_rounded <-
   data_vax_dates_distr |>
   group_by(treatment) |>
   mutate(
-    cumul_unweighted = roundmid_any(cumul_unweighted, to = sdc.limit),
-    cumul_weighted = roundmid_any(cumul_weighted, to = sdc.limit),
-    unweighted = diff(c(0,cumul_unweighted)),
-    weighted = diff(c(0,cumul_weighted)),
+    unweighted = round_sdc(unweighted),
+    weighted = round_sdc(weighted)
   )
 
-write_csv(data_vax_dates_distr_rounded, fs::path(output_dir, "data_vax_dates_distr.csv"))
+write_csv(
+  data_vax_dates_distr_rounded,
+  fs::path(output_dir, "table_vax_dates_distr.csv")
+)
 
 
 ## plot  vax_dates_distr ----

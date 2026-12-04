@@ -11,12 +11,29 @@
 
 # Preliminaries ----
 
+# is code running locally or on the server?
+localrun <- Sys.getenv("OPENSAFELY_BACKEND") %in% c("", "expectations")
+
 ## Import libraries ----
 library("tidyverse")
 library("here")
 
 ## Import custom user functions from lib
 source(here("analysis", "0-lib", "utility.R"))
+
+
+## Statistical disclosure control (SDC) ----
+
+# redaction threshold
+sdc.limit <- 6L
+# statistical disclosure control rounding threshold and precision/accuracy
+sdc_threshold <- 5L # descriptions of groups of size equal or less than this value will be redacted
+sdc_precision <- 10L # the rounding precision for counts
+
+# define SDC method for entire project, with rounding precision baked in
+round_sdc <- function(x, accuracy = sdc_precision) {
+  if_else(x > sdc_threshold, plyr::round_any(x, accuracy = accuracy), 0)
+}
 
 ## create output directories ----
 fs::dir_create(here("analysis", "0-lib"))
@@ -232,10 +249,6 @@ treatment_lookup <-
     "moderna_JN1", "mRNA-1273/JN.1",
   )
 
-
-# redaction threshold
-sdc.limit <- 6L
-
 ## lookups to convert coded variables to full, descriptive variables ----
 
 recoder <-
@@ -251,6 +264,7 @@ recoder <-
       `Age` = "ageband",
       `Clinically at-risk` = "cv",
       `Ethnicity` = "ethnicity",
+      `Prior COVID-19 vaccine product` = "prior_vax_product",
       `Prior COVID-19 vaccine count` = "prior_vax_count_group",
       NULL
     ),
@@ -277,6 +291,12 @@ recoder <-
     cv = c(
       `Clinically at-risk` = "TRUE",
       `Not clinically at-risk` = "FALSE"
+    ),
+    prior_vax_product = c(
+      `Pfizer` = "pfizer",
+      `Moderna` = "moderna",
+      `Sanofi-GSK` = "sanofigsk",
+      `Other / none` = "other"
     ),
     prior_vax_count_group = c(
       "0",
@@ -519,28 +539,31 @@ metaparams <-
     outcome_descr = fct_recoderelevel(outcome, recoder$outcome),
     subgroup_descr = fct_recoderelevel(subgroup, recoder$subgroups),
   ) |>
-
   filter(
-    # select only some parameters to avoid too much dev work
-    subgroup %in% c("all", "sex", "ageband"),
+    subgroup %in% c("all", "sex", "ageband", "prior_vax_product"),
     spec %in% c("A", "B"),
-
     # do not use experimental lmw method
     method != "lmw",
-  )
-
-
-# use this to select models to run
-# we still want to use the earlier metaparams object for pre-modelling work (eg to count events by subgroups)
-metaparams_for_estimation <-
-  metaparams |>
-  filter_out(
-    # do not do subgroup analyses for safety or negative control outcomes
-    (outcome_type %in% c("safety", "negative")) &
-      (outcome != "menorrhagia") &
-      (subgroup != "all")
   ) |>
-  filter_out(
-    # only interested in menorrhagia for women
-    (outcome == "menorrhagia") & (subgroup != "sex"),
+  # REMOVE BEFORE RUNNING FOR REAL - JUST FOR PIPELINE TEST
+  # select only some parameters to avoid too much dev work
+  filter(
+    # subgroup %in% c("all", "sex"),
+    # spec %in% c("A", "B"),
+    # outcome %in% c("covid_admitted", "sgb")
   )
+
+    # use this to select models to run
+    # we still want to use the earlier metaparams object for pre-modelling work (eg to count events by subgroups)
+    metaparams_for_estimation <-
+      metaparams |>
+      filter_out(
+        # do not do subgroup analyses for safety or negative control outcomes
+        (outcome_type %in% c("safety", "negative")) &
+          (outcome != "menorrhagia") &
+          (subgroup != "all")
+      ) |>
+      filter_out(
+        # only interested in menorrhagia for women
+        (outcome == "menorrhagia") & (subgroup != "sex"),
+      )

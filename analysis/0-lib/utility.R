@@ -208,7 +208,7 @@ import_extract <- function(custom_file_path, ehrql_file_path) {
 
 ## Create table1-style summary of characteristics, with SDC applied ----
 
-table1_summary <- function(.data, group, label, threshold) {
+table1_summary <- function(.data, group, label, accuracy) {
   ## this function is highly dependent on the structure of tbl_summary object internals!
   ## be careful if this package is updated
 
@@ -292,8 +292,8 @@ table1_summary <- function(.data, group, label, threshold) {
   raw_stats_redacted <-
     raw_stats |>
     mutate(
-      n = roundmid_any(n, threshold),
-      N = roundmid_any(N, threshold),
+      n = round_sdc(n, accuracy),
+      N = round_sdc(N, accuracy),
       p = n / N,
     )
 
@@ -305,7 +305,7 @@ table1_summary <- function(.data, group, label, threshold) {
 
 ## Create table1-style summary of characteristics, with SDC applied, with weighting applied ----
 
-table1_svysummary <- function(.data, group, weight, label, threshold) {
+table1_svysummary <- function(.data, group, weight, label, accuracy) {
   ## this function is highly dependent on the structure of tbl_summary object internals!
   ## be careful if this package is updated
 
@@ -391,19 +391,26 @@ table1_svysummary <- function(.data, group, weight, label, threshold) {
           )
         }
       ),
+      across(
+        any_of(c("mean", "sd", "p10", "p25", "median", "p75", "p90")),
+        ~ if_else(n == 0, NA_real_, .)
+      )
     ) |>
     arrange(variable_label, group1, group1_level)
 
   raw_stats_redacted <-
     raw_stats |>
     mutate(
-      n = roundmid_any(n, threshold),
-      N = roundmid_any(N, threshold),
+      n = round_sdc(n, accuracy),
+      N = round_sdc(N, accuracy),
       p = n / N,
     ) |>
     select(
       # remove variables related to sampling weights that are not needed
-      -p.std.error, -n_unweighted, -N_unweighted, -p_unweighted
+      -p.std.error,
+      -n_unweighted,
+      -N_unweighted,
+      -p_unweighted
     )
 
   return(raw_stats_redacted)
@@ -419,7 +426,7 @@ table1_svysummary <- function(.data, group, weight, label, threshold) {
 # so it's easier just to grab from cobalt than to get the weighted and unweighted
 # stats each time
 
-table1_summary_smd <- function(.data, group, weight, label, threshold) {
+table1_summary_smd <- function(.data, group, weight, label, accuracy) {
   group_quo <- enquo(group)
   weight_quo <- enquo(weight)
 
@@ -429,7 +436,7 @@ table1_summary_smd <- function(.data, group, weight, label, threshold) {
       group = !!group_quo,
       weight = !!weight_quo,
       label = label,
-      threshold = sdc.limit
+      accuracy = accuracy
     )
 
   # Balance table ----
@@ -518,7 +525,7 @@ table1_summary_smd <- function(.data, group, weight, label, threshold) {
       by = c("variable", "variable_label", "variable_level")
     )
 
-  ## note that the adjusted SMDis calculated as follows in cobalt:
+  ## note that the adjusted SMD is calculated as follows in cobalt:
 
   # obj_balance1$Balance |>
   #   mutate(

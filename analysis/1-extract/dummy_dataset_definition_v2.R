@@ -272,303 +272,337 @@ gp_emergency_admitted_death_dates <- function(name, index_date, max, gp_prop = 0
 # for example `node(...) + node(...) + function_to_create_multiple_+-combined_nodes(...) + ...` doesn't work
 # so first put them in a big list, then Reduce(`+`, ...) them
 node_list <- list_flatten(list(
-  
   nodecr(
     name = "vax_date",
-    sim_formula = ~runif_date(studystart_date, max = studyend_date - studystart_date)
-  ), 
+    sim_formula = ~ runif_date(
+      studystart_date,
+      max = studyend_date - studystart_date
+    )
+  ),
   node(
-    "vax_product", 
-    type = "rcategorical", 
-    labels = vax_products_short, 
+    "vax_product",
+    type = "rcategorical",
+    labels = vax_products_short,
     probs = c(.5, .5)
-  ), 
+  ),
   node(
-    "region", 
-    type = "rcategorical", 
+    "region",
+    type = "rcategorical",
     labels = region_levels$level,
     probs = region_levels$prob
-  ), 
+  ),
   node(
     "stp",
-    type = "rcategorical", 
+    type = "rcategorical",
     labels = 1:36,
-    probs = rep(1/36, 36),
+    probs = rep(1 / 36, 36),
     output = "factor"
-  ), 
+  ),
   node(
-    "dereg_date", 
+    "dereg_date",
     type = "unif_date",
     parents = "vax_date",
     max = 120,
     missing_prop = 0.99
-  ), 
+  ),
   node(
-    "registered_previous_6weeks", 
-    type = "rbernoulli", 
+    "registered_previous_6weeks",
+    type = "rbernoulli",
     p = .999
-  ), 
+  ),
   nodecr(
-    "age", 
-    sim_formula = ~rnorm(mean = 75, sd = 14),
-    trans_formula = ~as.integer(.x)
-  ), 
+    "age",
+    sim_formula = ~ rnorm(mean = 75, sd = 14),
+    trans_formula = ~ as.integer(.x)
+  ),
   node(
     "age_eligible",
-    type = "identity", 
-    formula = ~ age
-  ), 
+    type = "identity",
+    formula = ~age
+  ),
   node(
-    "sex", 
-    type = "rcategorical", 
+    "sex",
+    type = "rcategorical",
     labels = c("female", "male", "intersex", "unknown", NA_character_),
     probs = c(.51, .49, 0, 0, 0.01),
     output = "factor",
     all_levels = TRUE
-  ), 
+  ),
   node(
-    "ethnicity16", 
-    type = "rcategorical", 
+    "ethnicity16",
+    type = "rcategorical",
     labels = c(ethnicity16_levels$level, NA),
     probs = c(ethnicity16_levels$prob, 0.05),
     output = "factor",
     all_levels = TRUE
-  ), 
+  ),
   node(
-    "ethnicity5", 
-    type = "identity", 
+    "ethnicity5",
+    type = "identity",
     parents = "ethnicity16",
     formula = ~ ethnicity_16_to_5(ethnicity16)
-  ),  
+  ),
   nodecr(
-    "imd", 
+    "imd",
     sim_formula = ~ runif(1, 32000),
-    trans_formula = ~ .x |> plyr::round_any(100) |> as.integer() |> set_missing(0.02)
-  ), 
+    trans_formula = ~ .x |>
+      plyr::round_any(100) |>
+      as.integer() |>
+      set_missing(0.02)
+  ),
   node(
     "vax_covid_1_date",
-    type = "identity", 
-    formula = ~ vax_date
-  ), 
+    type = "identity",
+    formula = ~vax_date
+  ),
   node(
     name = "vax_covid_2_date",
-    type = "unif_date", 
+    type = "unif_date",
     parents = "vax_covid_1_date",
     min = 200,
     max = 400,
     missing_prop = 0.2
     #type = "identity",
     #formula = ~ runif(n = n_sim, vax_covid_1_date + 200, vax_covid_1_date + 400) |> set_missing(0.2)
-  ), 
+  ),
   node(
     name = "vax_covid_3_date",
-    type = "unif_date", 
+    type = "unif_date",
     parents = "vax_covid_2_date",
     min = 150,
     max = 400,
     missing_prop = 0.8
-  ), 
+  ),
   node(
     name = "vax_covid_1_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = vax_products_short, 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = vax_products_short,
       probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_1_date))
-  ), 
+    ) |>
+      set_missing(is.na(vax_covid_1_date))
+  ),
   node(
     name = "vax_covid_2_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = vax_products_short, 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = vax_products_short,
       probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_2_date))
-  ), 
+    ) |>
+      set_missing(is.na(vax_covid_2_date))
+  ),
   node(
     name = "vax_covid_3_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = vax_products_short, 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = vax_products_short,
       probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_3_date))
-  ),  
+    ) |>
+      set_missing(is.na(vax_covid_3_date))
+  ),
   node(
     name = "vax_covid_prior_1_date",
-    type = "unif_date", 
+    type = "unif_date",
     parents = "vax_covid_1_date",
     min = -400,
     max = -200,
     missing_prop = 0.1
-  ), 
+  ),
   node(
     name = "vax_covid_prior_2_date",
-    type = "unif_date", 
+    type = "unif_date",
     parents = "vax_covid_prior_1_date",
     min = -400,
     max = -200,
     missing_prop = 0.1
-  ), 
+  ),
   node(
     name = "vax_covid_prior_3_date",
-    type = "unif_date", 
+    type = "unif_date",
     parents = "vax_covid_prior_2_date",
     min = -400,
     max = -200,
     missing_prop = 0.1
-  ), 
+  ),
   node(
     name = "vax_covid_prior_1_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = c("pfizer", "vidprevtyn"), 
-      probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_prior_1_date))
-  ), 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = c(
+        "pfizer_XBB15",
+        "pfizer_BA45",
+        "moderna_XBB15",
+        "moderna_BA45",
+        "sanofigsk_B1"
+      ),
+      probs = c(0.2, 0.2, 0.2, 0.2, 0.2)
+    ) |>
+      set_missing(is.na(vax_covid_prior_1_date))
+  ),
   node(
     name = "vax_covid_prior_2_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = c("pfizer", "moderna"), 
-      probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_prior_2_date))
-  ), 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = c(
+        "pfizer_XBB15",
+        "pfizer_BA45",
+        "moderna_XBB15",
+        "moderna_BA45",
+        "sanofigsk_B1"
+      ),
+      probs = c(0.2, 0.2, 0.2, 0.2, 0.2)
+    ) |>
+      set_missing(is.na(vax_covid_prior_2_date))
+  ),
   node(
     name = "vax_covid_prior_3_product",
     type = "identity",
-    formula = ~rcategorical(
-      n = n_sim, 
-      labels = c("moderna", "az"), 
-      probs = c(0.5, 0.5)
-    ) |> set_missing(is.na(vax_covid_prior_3_date))
-  ), 
+    formula = ~ rcategorical(
+      n = n_sim,
+      labels = c(
+        "pfizer_XBB15",
+        "pfizer_BA45",
+        "moderna_XBB15",
+        "moderna_BA45",
+        "sanofigsk_B1"
+      ),
+      probs = c(0.2, 0.2, 0.2, 0.2, 0.2)
+    ) |>
+      set_missing(is.na(vax_covid_prior_3_date))
+  ),
   node(
     name = "vax_covid_prior_count",
     type = "identity",
-    formula = ~ (!is.na(vax_covid_prior_1_date) + !is.na(vax_covid_prior_2_date) + !is.na(vax_covid_prior_3_date)) + if_else(!is.na(vax_covid_prior_3_date), rpois(n = n_sim, 3), 0L)
-  ), 
+    formula = ~ (!is.na(vax_covid_prior_1_date) +
+      !is.na(vax_covid_prior_2_date) + !is.na(vax_covid_prior_3_date)) +
+      if_else(!is.na(vax_covid_prior_3_date), rpois(n = n_sim, 3), 0L)
+  ),
   node(
     name = "flu_vaccine_before_30_date",
     type = "identity",
-    formula = ~ vax_date - as.integer(runif(n = n_sim, 1, 30)) |> set_missing(0.8)
-  ), 
+    formula = ~ vax_date -
+      as.integer(runif(n = n_sim, 1, 30)) |> set_missing(0.8)
+  ),
   node(
     name = "flu_vaccine_after_30_date",
     type = "identity",
-    formula = ~ vax_date + as.integer(runif(n = n_sim, 1, 30)) |> set_missing(0.8)
-  ), 
+    formula = ~ vax_date +
+      as.integer(runif(n = n_sim, 1, 30)) |> set_missing(0.8)
+  ),
   node(
     name = "flu_vaccine_same_date",
     type = "identity",
     formula = ~ vax_date |> set_missing(0.2)
-  ), 
+  ),
   ## occupation / residency
-  node("hscworker", type = "rbernoulli", p = .01), 
-  node("care_home_tpp", type = "rbernoulli", p = .01), 
-  node("care_home_code", type = "rbernoulli", p = .01), 
+  node("hscworker", type = "rbernoulli", p = .01),
+  node("care_home_tpp", type = "rbernoulli", p = .01),
+  node("care_home_code", type = "rbernoulli", p = .01),
 
   ## baseline clinical variables
 
   # Green Book variables
-  node("crd", type = "rbernoulli", p = .02), 
-  node("asthma", type = "rbernoulli", p = .02), 
-  node("chd", type = "rbernoulli", p = .02), 
-  node("ckd", type = "rbernoulli", p = .02), 
-  node("cld", type = "rbernoulli", p = .02), 
-  node("cns", type = "rbernoulli", p = .02), 
-  node("learndis", type = "rbernoulli", p = .02), 
-  node("diabetes", type = "rbernoulli", p = .02), 
-  node("immdx", type = "rbernoulli", p = .02), 
-  node("immrx", type = "rbernoulli", p = .02), 
-  node("dxt_chemo", type = "rbernoulli", p = .02), 
+  node("crd", type = "rbernoulli", p = .02),
+  node("asthma", type = "rbernoulli", p = .02),
+  node("chd", type = "rbernoulli", p = .02),
+  node("ckd", type = "rbernoulli", p = .02),
+  node("cld", type = "rbernoulli", p = .02),
+  node("cns", type = "rbernoulli", p = .02),
+  node("learndis", type = "rbernoulli", p = .02),
+  node("diabetes", type = "rbernoulli", p = .02),
+  node("immdx", type = "rbernoulli", p = .02),
+  node("immrx", type = "rbernoulli", p = .02),
+  node("dxt_chemo", type = "rbernoulli", p = .02),
   node(
-    "immunosuppressed", type = "identity",
+    "immunosuppressed",
+    type = "identity",
     parents = c("immdx", "immrx", "dxt_chemo"),
     formula = ~ immdx | immrx | dxt_chemo
-  ), 
-  node("asplenia", type = "rbernoulli", p = .02), 
-  node("severe_obesity", type = "rbernoulli", p = .02), 
-  node("smi", type = "rbernoulli", p = .02), 
+  ),
+  node("asplenia", type = "rbernoulli", p = .02),
+  node("severe_obesity", type = "rbernoulli", p = .02),
+  node("smi", type = "rbernoulli", p = .02),
 
-  node("cancer", type = "rbernoulli", p = .01), 
-  node("preg_group", type = "rbernoulli", p = .001), 
-  node("solid_organ_transplant", type = "rbernoulli", p = .01), 
-  node("hiv_aids", type = "rbernoulli", p = .01), 
-  
-  node("inhospital", type = "rbernoulli", p = .01), 
+  node("cancer", type = "rbernoulli", p = .01),
+  node("preg_group", type = "rbernoulli", p = .001),
+  node("solid_organ_transplant", type = "rbernoulli", p = .01),
+  node("hiv_aids", type = "rbernoulli", p = .01),
+
+  node("inhospital", type = "rbernoulli", p = .01),
 
   ## pre-baseline events
 
   # ANY EMERGENCY ATTENDANCE
-  node("prior_emergency", type = "rbernoulli", p = .05), 
-  
+  node("prior_emergency", type = "rbernoulli", p = .05),
+
   # ANY ADMISSION
-  node("prior_admitted", type = "rbernoulli", p = .05), 
+  node("prior_admitted", type = "rbernoulli", p = .05),
 
   # COVID-RELATED EMERGENCY ATTENDANCE
-  node("covid_prior_emergency", type = "rbernoulli", p = .01), 
-  
+  node("covid_prior_emergency", type = "rbernoulli", p = .01),
+
   # COVID-RELATED HOSPITAL ADMISSION
-  node("covid_prior_admitted", type = "rbernoulli", p = .01), 
-  
+  node("covid_prior_admitted", type = "rbernoulli", p = .01),
+
   # COVID-RELATED CRITICAL CARE ADMISSION
-  node("covid_critcare", type = "rbernoulli", p = .005), 
-  
+  node("covid_critcare", type = "rbernoulli", p = .005),
+
   # GUILLAIN-BARRÉ SYNDROME
 
   gp_emergency_admitted_prior("sgb", .01, NULL, .01),
-  
+
   # Bell's Palsy
   gp_emergency_admitted_prior("bells_palsy", .01, .01, .01),
 
   # THROMBOCYTOPENIA
   gp_emergency_admitted_prior("ttp", .01, NULL, .01),
-  
+
   # ACUTE MYOCARDIAL INFARCTION (AMI)
   gp_emergency_admitted_prior("ami", .01, NULL, .01),
 
   # ISCHAEMIC STROKE
   gp_emergency_admitted_prior("stroke_isch", .01, NULL, .01),
-  
+
   # ARTERIAL THROMBOTIC EVENTS (ATE)
   gp_emergency_admitted_prior("ate", .01, NULL, .01),
-  
+
   # DEEP VEIN THROMBOSIS (DVT)
   gp_emergency_admitted_prior("dvt", .01, NULL, .01),
-  
+
   # INTRACRANIAL VENOUS THROMBOSIS (ICVT)
   gp_emergency_admitted_prior("icvt", .01, NULL, .01),
-  
+
   # PULMONARY EMBOLISM (PE)
   gp_emergency_admitted_prior("pe", .01, NULL, .01),
-  
+
   # VENOUS THROMBOEMBOLISM (VTE)
   gp_emergency_admitted_prior("vte", .01, NULL, .01),
-  
+
   # PERICARDITIS
   gp_emergency_admitted_prior("pericarditis", .01, .01, .01),
 
   # MYOCARDITIS
   gp_emergency_admitted_prior("myocarditis", .01, .01, .01),
-  
+
   # MENORRHAGIA
   gp_emergency_admitted_prior("menorrhagia", .01, NULL, .01),
-  
+
   # ERYTHEMA MULTIFORME
   gp_emergency_admitted_prior("ery_multi", .01, .01, .01),
-  
+
   # ANAPHYLAXIS
   gp_emergency_admitted_prior("anaphylaxis", .01, .01, .01),
-  
+
   # OTITIS
-  node("acute_otitis_gp_prior", type = "rbernoulli", p = .01), 
-  
+  node("acute_otitis_gp_prior", type = "rbernoulli", p = .01),
+
   # CELLULITIS
-  node("cellulitis_gp_prior", type = "rbernoulli", p = .01), 
+  node("cellulitis_gp_prior", type = "rbernoulli", p = .01),
 
   # Post-baseline events
 
@@ -579,23 +613,22 @@ node_list <- list_flatten(list(
     parents = "vax_date",
     max = 200,
     missing_prop = 0.8
-  ), 
+  ),
   node(
     "admitted_date",
     "unif_date",
     parents = "vax_date",
     max = 200,
     missing_prop = 0.7
-  ), 
+  ),
   node(
     "death_date",
     "unif_date",
     parents = "vax_date",
     max = 300,
     missing_prop = 0.9
-  ), 
-  
-  
+  ),
+
   ## covid outcomes
   node(
     "covid_emergency_date",
@@ -603,41 +636,161 @@ node_list <- list_flatten(list(
     parents = "vax_date",
     max = 100,
     missing_prop = 0.8
-  ), 
+  ),
   node(
     "covid_admitted_date",
     "unif_date",
     parents = "vax_date",
     max = 100,
     missing_prop = 0.7
-  ), 
+  ),
   node(
     "covid_critcare_date",
     "identity",
-    formula = ~covid_admitted_date |> set_missing(0.7)
-  ), 
+    formula = ~ covid_admitted_date |> set_missing(0.7)
+  ),
   node(
     "covid_death_date",
     "identity",
-    formula = ~death_date |> set_missing(0.7)
-  ), 
-  
+    formula = ~ death_date |> set_missing(0.7)
+  ),
+
   ### safety outcomes
-  gp_emergency_admitted_death_dates("sgb", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.95, death_prop=0.999),
-  gp_emergency_admitted_death_dates("bells_palsy", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = 0.95, admitted_prop=0.95, death_prop=0.999),
-  gp_emergency_admitted_death_dates("ttp", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.95, death_prop=0.999),
-  gp_emergency_admitted_death_dates("ami", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("stroke_isch", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("ate", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("dvt", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("icvt", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("pe", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("vte", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("pericarditis", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = 0.95, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("myocarditis", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = 0.95, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("menorrhagia", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = NULL, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("ery_multi", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = 0.95, admitted_prop=0.99, death_prop=0.999),
-  gp_emergency_admitted_death_dates("anaphylaxis", index_date = "vax_date", max=100, gp_prop = 0.95, emergency_prop = 0.95, admitted_prop=0.99, death_prop=0.999),
+  gp_emergency_admitted_death_dates(
+    "sgb",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.95,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "bells_palsy",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = 0.95,
+    admitted_prop = 0.95,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "ttp",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.95,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "ami",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "stroke_isch",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "ate",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "dvt",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "icvt",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "pe",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "vte",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "pericarditis",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = 0.95,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "myocarditis",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = 0.95,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "menorrhagia",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = NULL,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "ery_multi",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = 0.95,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
+  gp_emergency_admitted_death_dates(
+    "anaphylaxis",
+    index_date = "vax_date",
+    max = 100,
+    gp_prop = 0.95,
+    emergency_prop = 0.95,
+    admitted_prop = 0.99,
+    death_prop = 0.999
+  ),
 
   node(
     "acute_otitis_gp_date",
@@ -645,7 +798,7 @@ node_list <- list_flatten(list(
     parents = "vax_date",
     max = 100,
     missing_prop = 0.95
-  ), 
+  ),
 
   node(
     "cellulitis_gp_date",
@@ -654,7 +807,6 @@ node_list <- list_flatten(list(
     max = 100,
     missing_prop = 0.95
   )
-
 ))
 
 # initiate dag from the list of nodes

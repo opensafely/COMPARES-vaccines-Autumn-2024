@@ -149,7 +149,6 @@ data_event_counts <-
     data = pmap(
       list(cohort, method, spec, subgroup, outcome),
       function(cohort, method, spec, subgroup, outcome) {
-
         data_all %>%
           mutate(
             subgroup_level = .[[subgroup]],
@@ -185,7 +184,7 @@ data_event_counts <-
             event_indicator = censor_indicator(event_date, censor_date),
           ) |>
           summarise(
-            n = roundmid_any(sum(wt), sdc.limit),
+            n = round_sdc(sum(wt)),
             persontime = sum(wt * as.numeric(censor_date - treatment_date)),
             weighted_event_count = sum(wt * event_indicator),
             .by = c(subgroup_level, treatment)
@@ -197,9 +196,15 @@ data_event_counts <-
   group_by(cohort, method, spec, outcome, subgroup, subgroup_level) |>
   mutate(
     flag_subgroups_both_treatments_with_events = all(weighted_event_count >= 1),
-    flag_subgroups_only1treatment_with_events = any(weighted_event_count >= 1) & any(weighted_event_count < 1),
-    flag_subgroups_both_treatments_with_min_events = all(weighted_event_count > sdc.limit),
-    flag_subgroups_only1treatment_with_min_events = any(weighted_event_count > sdc.limit) & any(weighted_event_count <= sdc.limit),
+    flag_subgroups_only1treatment_with_events = any(weighted_event_count >= 1) &
+      any(weighted_event_count < 1),
+    flag_subgroups_both_treatments_with_min_events = all(
+      weighted_event_count > sdc_threshold
+    ),
+    flag_subgroups_only1treatment_with_min_events = any(
+      weighted_event_count > sdc_threshold
+    ) &
+      any(weighted_event_count <= sdc_threshold),
   ) |>
   ungroup()
 
