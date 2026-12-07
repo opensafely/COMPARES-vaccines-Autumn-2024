@@ -28,16 +28,7 @@ As standard, research projects have a MIT license.
 
 ## Overview
 
-This repository contains analytic code for a common analytic protocol, applicable to a chosen Covid-19 vaccination campaign in England, 
-to make head-to-head comparisons between the vaccine products used in that campaign.
-
-The Protocol accommodates the following campaign-specific characteristics:
-
-* start and end dates
-* vaccine products 
-* study eligibility criteria
-
-This repo should be forked (maybe - TBD) when starting an analysis for the next campaign. 
+This repository contains analytic code for comparing the Pfizer and Moderna COVID-19 vaccines deployed during the 2024 Autumn/Winter vaccination campaign in England, using OpenSAFELY.
 
 ## Repository navigation
 
