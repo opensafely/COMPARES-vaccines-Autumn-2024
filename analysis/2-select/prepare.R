@@ -45,17 +45,25 @@ stopifnot(
   "inconsistency between ethnicity5 and ethnicity 16" = identical(data_extract$ethnicity5, ethnicity_16_to_5(data_extract$ethnicity16))
 )
 
+# function to reformat product codes to short names
+rename_vax_product <- function(product_codes_tpp){
+  factor(
+    product_codes_tpp,
+    vax_product_lookup,
+    names(vax_product_lookup)
+  ) |>
+  fct_na_value_to_level("other")
+}
+
 ## Process extracted dataset ----
 data_prepared <-
   data_extract |>
   mutate(
     # use short product names
-    vax_product = factor(
-      vax_product,
-      vax_product_lookup,
-      names(vax_product_lookup)
-    ) |>
-      fct_na_value_to_level("other"),
+    vax_product = rename_vax_product(vax_product),
+    vax_covid_prior_1_product = rename_vax_product(vax_covid_prior_1_product),
+    vax_covid_prior_2_product = rename_vax_product(vax_covid_prior_2_product),
+    vax_covid_prior_3_product = rename_vax_product(vax_covid_prior_3_product),
 
     # binary variable for the exposure
     # helpful for various downstream matching / plotting / table functions

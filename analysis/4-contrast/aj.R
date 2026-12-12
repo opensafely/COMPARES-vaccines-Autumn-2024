@@ -34,16 +34,16 @@ source(here("analysis", "0-lib", "time-rounding.R"))
 
 args <- commandArgs(trailingOnly=TRUE)
 
-if(length(args)==0){
+if (length(args) == 0) {
   # use for interactive testing
   df_input <- "output/3-adjust/cv/combine/data_weights.arrow"
   dir_output <- "output/4-contrast/test/"
   exposure <- c("treatment")
   subgroups <- c("ageband")
   origin_date <- "treatment_date"
-  event_date <- "covid_admitted_date"
-  censoring_date <- "censor_date" 
-  competing_date <- "death_date"
+  event_date <- "covid_death_date"
+  censoring_date <- "censor_date"
+  competing_date <- as.character() #"death_date"
   weight <- "wt_cv_match_A"
   min_count <- sdc_precision
   method <- "constant"
@@ -53,9 +53,8 @@ if(length(args)==0){
   contrast <- as.logical("TRUE")
   filename_suffix <- as.character("")
 } else {
-  
   library("optparse")
-  
+
   option_list <- list(
     make_option(
       "--df_input",
@@ -166,12 +165,12 @@ if(length(args)==0){
       metavar = "TRUE/FALSE"
     )
   )
-  
+
   opt_parser <- OptionParser(
     usage = "kaplan-meier-function:[version] [options]",
     option_list = option_list
   )
-  
+
   opt <- parse_args(opt_parser)
   list2env(opt, .GlobalEnv)
 }
@@ -452,7 +451,10 @@ data_surv <-
               n.competing = 0L
             ) # fill in zero events on those days
           ) |>
-          tidyr::fill(n.risk, .direction = c("up")) |>
+          tidyr::fill(
+            n.risk,
+            .direction = c("up")
+          ) |>
           arrange(!!!subgroup_syms, !!!exposure_syms, time)
 
         surv_obj_tidy
@@ -499,6 +501,7 @@ round_aj <- function(.data, min_count=0, method="constant") {
         n.event = diff(c(0, cml.event)),
         n.censor = diff(c(0, cml.censor)),
         n.competing = diff(c(0, cml.competing)),
+        n.allevents = n.event + n.competing,
         n.risk = round_sdc(max(n.risk, na.rm = TRUE), min_count) -
           lag(cml.any, 1, 0),
         #.by = all_of(c(exposure, subgroups))
@@ -521,9 +524,7 @@ round_aj <- function(.data, min_count=0, method="constant") {
       # AJ (Aalen-Johansen) estimated cumulative incidence for the event of interest, accounting for competing and censoring events appropriately
       cmlinc = cumsum(summand),
 
-      # two options currently for redoing standard errors and confidence limits:
-      # either recalculate based on rounded values using the cif.se function, but this do not match what we get from survfit
-      # or use the original standard.error and limits without adjusting for rounding. this is basically fine given non-disclosivity of such statistics
+      # recalculate SEs using rounded counts
       cmlinc.se = as.numeric(cif.se(
         time,
         cmlinc,
@@ -532,17 +533,21 @@ round_aj <- function(.data, min_count=0, method="constant") {
         kmsurv,
         kmsummand
       )),
-      cmlinc.ln.se = cmlinc.se / (1 - cmlinc), # possibly approximate!
+
+      # using SEs on log-cmlinc scale
+      cmlinc.ln.se = cmlinc.se / cmlinc,
       cmlinc.low = exp(log(cmlinc) + qnorm(0.025) * cmlinc.ln.se),
       cmlinc.high = exp(log(cmlinc) + qnorm(0.975) * cmlinc.ln.se),
+      # using SEs on cmlinc scale
+      #cmlinc.low2 = cmlinc + qnorm(0.025) * cmlinc.se,
+      #cmlinc.high2 = cmlinc + qnorm(0.975) * cmlinc.se,
 
       surv = 1 - cmlinc,
-      # standard errors on survival scale
       surv.se = cmlinc.se,
-      surv.low = 1 - cmlinc.high,
-      surv.high = 1 - cmlinc.low,
-      ## standard errors on log scale
-      surv.ln.se = cmlinc.ln.se,
+      surv.ln.se = surv.se / surv,
+      ## standard errors on log-surv scale
+      surv.low = exp(log(surv) + qnorm(0.025) * surv.ln.se),
+      surv.high = exp(log(surv) + qnorm(0.975) * surv.ln.se),
 
       ## standard errors on complementary log-log scale
       ## don't yet know how to do this for AJ estimates
@@ -575,10 +580,15 @@ round_aj <- function(.data, min_count=0, method="constant") {
       n.censor,
       n.competing,
       inc,
-      #surv, surv.se, surv.low, surv.high,
+      surv,
+      surv.se,
+      surv.ln.se,
+      surv.low,
+      surv.high,
       cml.rate,
       cmlinc,
       cmlinc.se,
+      cmlinc.ln.se,
       cmlinc.low,
       cmlinc.high,
       rmst,
@@ -606,9 +616,16 @@ data_surv_rounded_output <-
         !!!subgroup_syms,
         !!!exposure_syms,
         time,
-        n.risk, n.censor, n.event, n.competing,
+        n.risk,
+        n.censor,
+        n.event,
+        n.competing,
         cml.event,
-        cmlinc, cmlinc.low, cmlinc.high
+        cmlinc,
+        cmlinc.se,
+        cmlinc.ln.se,
+        cmlinc.low,
+        cmlinc.high,
       )
   } else {
     data_surv_rounded_output <- data_surv_rounded
