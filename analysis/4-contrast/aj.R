@@ -534,34 +534,25 @@ round_aj <- function(.data, min_count=0, method="constant") {
         kmsummand
       )),
 
-      # using SEs on log-cmlinc scale
+      # CIs using SEs on log scale
       cmlinc.ln.se = cmlinc.se / cmlinc,
-      cmlinc.low = exp(log(cmlinc) + qnorm(0.025) * cmlinc.ln.se),
-      cmlinc.high = exp(log(cmlinc) + qnorm(0.975) * cmlinc.ln.se),
-      # using SEs on cmlinc scale
-      #cmlinc.low2 = cmlinc + qnorm(0.025) * cmlinc.se,
-      #cmlinc.high2 = cmlinc + qnorm(0.975) * cmlinc.se,
+      cmlinc.ln.low = exp(log(cmlinc) + qnorm(0.025) * cmlinc.ln.se),
+      cmlinc.ln.high = exp(log(cmlinc) + qnorm(0.975) * cmlinc.ln.se),
 
-      surv = 1 - cmlinc,
-      surv.se = cmlinc.se,
-      surv.ln.se = surv.se / surv,
-      ## standard errors on log-surv scale
-      surv.low = exp(log(surv) + qnorm(0.025) * surv.ln.se),
-      surv.high = exp(log(surv) + qnorm(0.975) * surv.ln.se),
+      ## CIs using SEs on complementary log-log scale
+      cmlinc.cll = log(-log(1 - cmlinc)),
+      cmlinc.cll.se = cmlinc.se / ((1 - cmlinc) * -log(1 - cmlinc)),
+      cmlinc.cll.low = 1 - exp(-exp(cmlinc.cll + qnorm(0.025) * cmlinc.cll.se)),
+      cmlinc.cll.high = 1 -
+        exp(-exp(cmlinc.cll + qnorm(0.975) * cmlinc.cll.se)),
 
-      ## standard errors on complementary log-log scale
-      ## don't yet know how to do this for AJ estimates
-      # surv.cll = log(-log(surv)), # this is equivalent to the log cumulative hazard
-      # surv.cll.se = if_else(surv==1, 0, sqrt((1 / log(surv)^2) * cumsum(__summand__))), # assume SE is zero until there are events -- makes plotting easier
-      # surv.low = exp(-exp(surv.cll + qnorm(0.975) * surv.cll.se)),
-      # surv.high = exp(-exp(surv.cll + qnorm(0.025) * surv.cll.se)),
-
-      # restricted mean survival time.
+      # restricted mean survival time
+      # but unsure exactly how this should work for AJ / competing risk setting. presumably RM-CI-T
       # https://doi.org/10.1186/1471-2288-13-152
-      rmst = cumsum(surv), # this only works if one row per day using fill_times! otherwise need cumsum(surv*int)
-      rmst.se = sqrt(((2 * cumsum(time * surv)) - (rmst^2)) / n.risk), # this only works if one row per day using fill_times! otherwise need sqrt(((2* cumsum(time*interval*surv)) - (rmst^2))/n.risk)
-      rmst.low = rmst + (qnorm(0.025) * rmst.se),
-      rmst.high = rmst + (qnorm(0.975) * rmst.se),
+      #rmst = cumsum(surv), # this only works if one row per day using fill_times! otherwise need cumsum(surv*int)
+      #rmst.se = sqrt(((2 * cumsum(time * surv)) - (rmst^2)) / n.risk), # this only works if one row per day using fill_times! otherwise need sqrt(((2* cumsum(time*interval*surv)) - (rmst^2))/n.risk)
+      #rmst.low = rmst + (qnorm(0.025) * rmst.se),
+      #rmst.high = rmst + (qnorm(0.975) * rmst.se),
 
       #.by = all_of(c(exposure, subgroups))
     ) |>
@@ -580,21 +571,20 @@ round_aj <- function(.data, min_count=0, method="constant") {
       n.censor,
       n.competing,
       inc,
-      surv,
-      surv.se,
-      surv.ln.se,
-      surv.low,
-      surv.high,
       cml.rate,
       cmlinc,
       cmlinc.se,
       cmlinc.ln.se,
-      cmlinc.low,
-      cmlinc.high,
-      rmst,
-      rmst.se,
-      rmst.low,
-      rmst.high,
+      # note it's possible to derive SEs on other scales using delta method with cmlinc and cmlinc.se alone,
+      # so only need to release this info
+      # select log as transform for confidence limits
+      # change here for other limits
+      cmlinc.low = cmlinc.ln.low,
+      cmlinc.high = cmlinc.ln.high,
+      #rmst,
+      #rmst.se,
+      #rmst.low,
+      #rmst.high,
     )
   
   rounded_data1
@@ -729,37 +719,45 @@ contrast_aj <- function(.data) {
       names_from = c(!!!exposure_syms),
       names_sep = "_",
       values_from = c(
-        n.risk, n.event, n.censor, n.competing,
-        cml.nrisk, cml.event, cml.rate,
-        cmlinc, cmlinc.se, cmlinc.low, cmlinc.high#,
-        #rmst, rmst.low, rmst.high
+        n.risk,
+        n.event,
+        n.censor,
+        n.competing,
+        cml.nrisk,
+        cml.event,
+        cml.rate,
+        cmlinc,
+        cmlinc.se,
+        cmlinc.low,
+        cmlinc.high
       )
     ) |>
     mutate(
       n.nonevent_0 = n.risk_0 - n.event_0,
       n.nonevent_1 = n.risk_1 - n.event_1,
-      
+
       ## cumulative quantities using information during time [0,t] (not just [t])
-      
+
       # cumulative incidence rate ratio
       cmlirr = cml.rate_1 / cml.rate_0,
       cmlirr.ln.se = sqrt((1 / cml.event_0) + (1 / cml.event_1)),
       cmlirr.ll = exp(log(cmlirr) + qnorm(0.025) * cmlirr.ln.se),
       cmlirr.ul = exp(log(cmlirr) + qnorm(0.975) * cmlirr.ln.se),
-      
+
       # survival ratio, standard error, and confidence limits
-      sr = (1-cmlinc_1) / (1-cmlinc_0),
-      sr.ln.se = (cmlinc.se_0 / (1-cmlinc_0)) + (cmlinc.se_1 / (1-cmlinc_1)),
-      sr.ll = exp(log(sr) + qnorm(0.025) * sr.ln.se),
-      sr.ul = exp(log(sr) + qnorm(0.975) * sr.ln.se),
-      
+      # ignore survival ratio in competing events setting
+      #sr = (1-cmlinc_1) / (1-cmlinc_0),
+      #sr.ln.se = (cmlinc.se_0 / (1-cmlinc_0)) + (cmlinc.se_1 / (1-cmlinc_1)),
+      #sr.ll = exp(log(sr) + qnorm(0.025) * sr.ln.se),
+      #sr.ul = exp(log(sr) + qnorm(0.975) * sr.ln.se),
+
       # risk ratio, standard error, and confidence limits, using delta method
       rr = cmlinc_1 / cmlinc_0,
       # cirr.ln = log(cirr),
       rr.ln.se = sqrt((cmlinc.se_1 / cmlinc_1)^2 + (cmlinc.se_0 / cmlinc_0)^2),
       rr.ll = exp(log(rr) + qnorm(0.025) * rr.ln.se),
       rr.ul = exp(log(rr) + qnorm(0.975) * rr.ln.se),
-      
+
       # risk difference, standard error and confidence limits, using delta method
       rd = cmlinc_1 - cmlinc_0,
       rd.se = sqrt((cmlinc.se_0^2) + (cmlinc.se_1^2)),
